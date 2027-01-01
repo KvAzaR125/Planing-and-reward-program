@@ -1,0 +1,192 @@
+/* Оформление: школьная тетрадь в клетку с красными полями справа. */
+
+/* ---------- Цвета: светлая и тёмная тема ---------- */
+:root {
+  --paper: #fcfdff; --grid: #e1e9f7; --sheet: #fff;
+  --ink: #1e2758; --muted: #586189; --line: #c5d1ec;
+  --accent: #3447c6; --on-accent: #fff; --margin: #df5f69;
+  --done: #197a4e; --miss: #bd2f3b; --on-mark: #fff;
+  --sticker: #ffd24d; --sticker-ink: #463200;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #13162a; --grid: #1e2340; --sheet: #1b2039;
+    --ink: #e8ebff; --muted: #a3abce; --line: #353d68;
+    --accent: #99a8ff; --on-accent: #11142b; --margin: #c2606c;
+    --done: #4dc78e; --miss: #ff858e; --on-mark: #0d1720;
+    --sticker: #f2c443; --sticker-ink: #382900;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #13162a; --grid: #1e2340; --sheet: #1b2039;
+  --ink: #e8ebff; --muted: #a3abce; --line: #353d68;
+  --accent: #99a8ff; --on-accent: #11142b; --margin: #c2606c;
+  --done: #4dc78e; --miss: #ff858e; --on-mark: #0d1720;
+  --sticker: #f2c443; --sticker-ink: #382900;
+  color-scheme: dark;
+}
+
+/* ---------- Основа ---------- */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background-color: var(--paper);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font: 16px/1.45 "Golos Text", system-ui, sans-serif;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .5; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Шапка, поля, вкладки ---------- */
+claude-header {
+  display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
+  font-size: 14px; background: var(--sheet); border-bottom: 1px solid var(--line);
+}
+.page { position: relative; max-width: 720px; min-height: calc(100vh - 36px); margin: 0 auto; padding: 14px 30px 110px 16px; }
+.page::after { content: ""; position: absolute; top: 0; bottom: 0; right: 14px; width: 2px; background: var(--margin); opacity: .75; pointer-events: none; }
+.tabs { display: flex; gap: 3px; margin-bottom: 16px; overflow-x: auto; border-bottom: 2px solid var(--ink); }
+.tabs button {
+  flex: 1 0 auto; padding: 9px 5px; white-space: nowrap;
+  font-size: clamp(12.5px, 3.5vw, 15px); font-weight: 500; color: var(--muted);
+  background: var(--sheet); border: 1px solid var(--line); border-bottom: 0; border-radius: 10px 10px 0 0;
+}
+.tabs button[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.badge { display: inline-block; min-width: 17px; margin-left: 4px; padding: 0 4px; border-radius: 9px; background: var(--sticker); color: var(--sticker-ink); font-size: 12px; font-weight: 600; }
+
+/* ---------- Заголовок с датой и прогресс ---------- */
+.datebar { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; text-align: center; }
+h1 { margin: 0; font: 700 clamp(30px, 8.4vw, 46px)/1.05 "Caveat", cursive; text-wrap: balance; }
+.nav { width: 44px; height: 44px; font-size: 24px; line-height: 1; background: var(--sheet); border: 1.5px solid var(--line); border-radius: 50%; }
+.sub { display: flex; justify-content: center; gap: 12px; min-height: 22px; font-size: 14px; color: var(--muted); }
+.link { padding: 0; background: none; border: 0; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+#progress { margin-top: 12px; font-size: 14px; color: var(--muted); }
+#progress p { margin: 5px 0 0; font-variant-numeric: tabular-nums; }
+.bar { display: flex; height: 10px; overflow: hidden; border-radius: 5px; background: var(--line); }
+.bar i { display: block; height: 100%; }
+.bar .d { background: var(--done); }
+.bar .m { background: var(--miss); }
+.notice { padding: 8px 12px; font-size: 14px; background: var(--sheet); border: 1.5px solid var(--margin); border-radius: 10px; }
+
+/* ---------- Формы ---------- */
+.composer {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; padding: 14px;
+  background: var(--sheet); border: 1.5px solid var(--line); border-radius: 14px;
+}
+.composer label, .sheet label { font-weight: 600; }
+input, textarea { width: 100%; min-width: 0; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+textarea { resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .85; }
+summary { cursor: pointer; font-size: 14px; font-weight: 500; color: var(--accent); }
+.terms { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+.moment { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 6px; }
+.moment > span { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+input[type="date"], input[type="time"] { min-height: 44px; padding: 8px; }
+.form-error { margin: 0; font-size: 14px; color: var(--miss); }
+.chips { display: flex; gap: 6px; min-width: 0; padding: 2px; overflow-x: auto; }
+.chip {
+  flex: none; max-width: 220px; padding: 3px 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; color: var(--muted); background: none; border: 1px dashed var(--muted); border-radius: 999px;
+}
+.primary { padding: 10px 16px; font-weight: 600; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px; }
+
+/* ---------- Дела ---------- */
+h2 { margin: 22px 0 8px; font-size: 17px; font-weight: 600; }
+h2.alert { color: var(--miss); }
+.empty { margin: 8px 0; font-size: 15px; color: var(--muted); }
+.tasks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.task {
+  display: grid; grid-template-columns: 36px 36px minmax(0, 1fr) 30px; gap: 8px; align-items: start;
+  padding: 10px 8px 10px 10px; background: var(--sheet); border: 1px solid var(--line); border-radius: 12px;
+}
+.mark {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  font-size: 18px; font-weight: 600; color: var(--muted);
+  background: var(--paper); border: 1.5px solid var(--line); border-radius: 9px;
+}
+.mark.done[aria-pressed="true"] { background: var(--done); border-color: var(--done); color: var(--on-mark); }
+.mark.missed[aria-pressed="true"] { background: var(--miss); border-color: var(--miss); color: var(--on-mark); }
+.what { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; padding-top: 6px; }
+.what > * { max-width: 100%; overflow-wrap: anywhere; }
+.is-done .name { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--done); text-decoration-thickness: 2px; }
+.is-missed .name { color: var(--miss); }
+.is-late { border-color: var(--miss); }
+.is-waiting { border-style: dashed; }
+.is-waiting .name { color: var(--muted); }
+.more { height: 36px; padding: 0; font-size: 20px; color: var(--muted); background: none; border: 0; }
+.note { font-size: 13px; color: var(--muted); }
+.when { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.flag { padding: 0 9px; font-size: 12px; font-weight: 600; border: 1.5px solid; border-radius: 999px; }
+.flag.now { color: var(--accent); }
+.flag.late { color: var(--on-mark); background: var(--miss); border-color: var(--miss); }
+.example { border-style: dashed; }
+
+/* ---------- Награды-наклейки ---------- */
+.sticker { padding: 0 10px 1px; font: 700 20px/1.35 "Caveat", cursive; border-radius: 6px; transform: rotate(-1.2deg); }
+.sticker small { margin-right: 6px; font: 500 11px "Golos Text", system-ui, sans-serif; }
+.sticker.locked { color: var(--muted); border: 1.5px dashed var(--muted); }
+.sticker.open { color: var(--sticker-ink); background: var(--sticker); box-shadow: 0 2px 0 rgba(0, 0, 0, .18); }
+.sticker.claimed { color: var(--muted); border: 1px solid var(--line); }
+.sticker.lost { color: var(--muted); }
+.sticker.lost .txt { text-decoration: line-through; }
+.sticker.pop { animation: pop .45s cubic-bezier(.2, 1.5, .4, 1); }
+@keyframes pop { from { transform: scale(1.7) rotate(-10deg); opacity: 0; } }
+.prize { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px; background: var(--sheet); border: 1px solid var(--line); border-radius: 12px; }
+.prize .what { padding: 0; }
+.prize .sticker { font-size: 24px; }
+
+/* ---------- Неделя и месяц ---------- */
+.day { margin-top: 10px; padding-top: 8px; border-top: 2px solid var(--line); }
+.day.is-today { border-top-color: var(--margin); }
+.day-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.day-name { padding: 0; font-weight: 600; text-align: left; background: none; border: 0; }
+.now { font: 700 20px/1 "Caveat", cursive; color: var(--miss); }
+.count { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wd { text-align: center; font-size: 12px; color: var(--muted); }
+.cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 62px; padding: 3px; background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; }
+.cell .num { display: grid; place-items: center; width: 26px; height: 26px; font-size: 14px; font-weight: 600; }
+.cell.is-today .num { border: 2px solid var(--margin); border-radius: 48% 52% 50% 46%; transform: rotate(-8deg); }
+.cell .ratio { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cell .bar { width: 100%; height: 5px; margin-top: auto; }
+.due { width: 7px; height: 7px; border-radius: 50%; background: var(--miss); }
+.cell .due { position: absolute; top: 4px; right: 4px; }
+.legend { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+
+/* ---------- Цепочки ---------- */
+.chain { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 14px; padding: 12px; background: var(--sheet); border: 1.5px solid var(--line); border-radius: 14px; }
+.chain-head { display: flex; align-items: center; gap: 8px; }
+.chain-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.chain .task { background: var(--paper); }
+.chain > .sticker { justify-self: start; max-width: 100%; overflow-wrap: anywhere; }
+.chain > .link { justify-self: start; }
+
+footer { margin-top: 28px; font-size: 13px; color: var(--muted); }
+
+/* ---------- Окно изменения и всплывающие сообщения ---------- */
+.overlay { position: fixed; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: center; background: rgba(9, 12, 32, .55); }
+.sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; max-width: 440px; max-height: 100%; overflow: auto; padding: 18px; background: var(--sheet); border: 1px solid var(--line); border-radius: 16px 16px 0 0; }
+.sheet h2 { margin: 0; overflow-wrap: anywhere; }
+.sheet .terms { margin-top: 0; }
+.sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px; }
+.danger { margin-left: auto; color: var(--miss); }
+@media (min-width: 560px) {
+  .overlay { align-items: center; }
+  .sheet { border-radius: 16px; }
+}
+.toast {
+  position: fixed; left: 50%; bottom: 16px; z-index: 6; display: flex; align-items: center; gap: 12px;
+  width: max-content; max-width: calc(100% - 24px); padding: 10px 14px; transform: translateX(-50%);
+  background: var(--ink); color: var(--paper); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+}
+.toast span { min-width: 0; overflow-wrap: anywhere; }
+.toast button { flex: none; padding: 6px 12px; font-weight: 600; background: var(--sticker); color: var(--sticker-ink); border: 0; border-radius: 8px; }

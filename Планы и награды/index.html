@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Планы и награды</title>
+<meta name="claude:search" content="Личный планировщик на русском языке: дела на день, цели на неделю и месяц, цепочки задач по порядку. У дел есть сроки начала и окончания, отметки «сделано» и «не сделано» и награды за выполненное. Оформлен как тетрадь в клетку. Это ежедневник, список дел и трекер целей.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Golos+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<claude-header><strong>Планы и награды</strong></claude-header>
+
+<div class="page">
+  <nav class="tabs" aria-label="Разделы">
+    <button type="button" data-view="day">День</button>
+    <button type="button" data-view="week">Неделя</button>
+    <button type="button" data-view="month">Месяц</button>
+    <button type="button" data-view="chains">Цепочки</button>
+    <button type="button" data-view="rewards">Награды<span id="badge" class="badge" hidden></span></button>
+  </nav>
+
+  <!-- Переключение дней, недель и месяцев -->
+  <div id="datebar">
+    <div class="datebar">
+      <button type="button" id="prev" class="nav" aria-label="Назад">‹</button>
+      <h1 id="heading">Сегодня</h1>
+      <button type="button" id="next" class="nav" aria-label="Вперёд">›</button>
+    </div>
+    <div class="sub"><span id="subheading"></span><button type="button" id="today" class="link" hidden>Показать сегодня</button></div>
+  </div>
+  <h1 id="page-title" hidden></h1>
+
+  <div id="progress" hidden>
+    <div class="bar"><i id="bar-done" class="d"></i><i id="bar-miss" class="m"></i></div>
+    <p id="progress-text"></p>
+  </div>
+  <p id="notice" class="notice" role="status" hidden></p>
+
+  <main>
+    <!-- Форма добавления -->
+    <section id="composer">
+      <form id="add" class="composer" autocomplete="off">
+        <label for="title" id="composer-label">Новое дело</label>
+        <input id="title" maxlength="200">
+        <textarea id="steps" rows="3" aria-label="Шаги цепочки" placeholder="Шаги по порядку, каждый с новой строки" hidden></textarea>
+        <input id="reward" maxlength="80" aria-label="Награда">
+        <div id="chips" class="chips"></div>
+        <details id="terms">
+          <summary>Сроки: когда начать и закончить</summary>
+          <div class="terms">
+            <div class="moment" role="group" aria-label="Начать">
+              <span>Начать</span>
+              <input type="date" id="start-date" aria-label="Дата начала">
+              <input type="time" id="start-time" aria-label="Время начала">
+            </div>
+            <div class="moment" role="group" aria-label="Закончить">
+              <span>Закончить</span>
+              <input type="date" id="end-date" aria-label="Дата окончания">
+              <input type="time" id="end-time" aria-label="Время окончания">
+            </div>
+          </div>
+        </details>
+        <p id="form-error" class="form-error" role="alert" hidden></p>
+        <button id="add-btn" class="primary" type="submit" disabled>Добавить</button>
+      </form>
+    </section>
+
+    <!-- Списки дел (заполняет app.js) -->
+    <section id="list"></section>
+    <section id="extra"></section>
+  </main>
+
+  <footer><span id="status-text">Загружаю ваши записи…</span> <button type="button" id="retry" class="link" hidden>Повторить</button></footer>
+</div>
+
+<!-- Окно: изменить дело или добавить шаг в цепочку -->
+<div id="sheet" class="overlay" hidden>
+  <form id="edit-form" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" autocomplete="off">
+    <h2 id="sheet-title">Изменить дело</h2>
+    <label for="edit-title">Название</label>
+    <input id="edit-title" maxlength="200">
+    <label for="edit-reward">Награда</label>
+    <input id="edit-reward" maxlength="80" placeholder="Без награды">
+    <div id="edit-terms" class="terms">
+      <div class="moment" role="group" aria-label="Начать">
+        <span>Начать</span>
+        <input type="date" id="edit-start-date" aria-label="Дата начала">
+        <input type="time" id="edit-start-time" aria-label="Время начала">
+      </div>
+      <div class="moment" role="group" aria-label="Закончить">
+        <span>Закончить</span>
+        <input type="date" id="edit-end-date" aria-label="Дата окончания">
+        <input type="time" id="edit-end-time" aria-label="Время окончания">
+      </div>
+    </div>
+    <div id="edit-order" class="sheet-actions">
+      <span id="step-pos" class="note"></span>
+      <button type="button" id="step-up" class="chip">↑ Раньше</button>
+      <button type="button" id="step-down" class="chip">↓ Позже</button>
+    </div>
+    <p id="edit-error" class="form-error" role="alert" hidden></p>
+    <div class="sheet-actions">
+      <button type="submit" id="edit-submit" class="primary">Сохранить</button>
+      <button type="button" id="edit-more" class="link">Добавить и ещё один</button>
+      <button type="button" id="edit-cancel" class="link">Закрыть</button>
+      <button type="button" id="edit-delete" class="link danger">Удалить</button>
+    </div>
+  </form>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toast-text"></span><button type="button" id="toast-btn"></button></div>
+
+<script src="storage.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
