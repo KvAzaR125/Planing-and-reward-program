@@ -54,6 +54,19 @@ const bySchedule = (a, b) =>
   (a.startTime || '99').localeCompare(b.startTime || '99') ||
   (a.created || 0) - (b.created || 0);
 
+/* ===== Свой порядок в списке ===== */
+// Расставленные вручную идут первыми, остальные (новые) после них по времени.
+const rankOf = (item, key) => item.rank && typeof item.rank[key] === 'number' ? item.rank[key] : null;
+function arrange(list, key) {
+  return [...list].sort((a, b) => {
+    const x = rankOf(a, key), y = rankOf(b, key);
+    if (x !== null && y !== null) return x - y || bySchedule(a, b);
+    if (x !== null) return -1;
+    if (y !== null) return 1;
+    return bySchedule(a, b);
+  });
+}
+
 // Читает поля сроков из формы (prefix '' или 'edit-').
 // ownDay это день, с которого дело на день начинается и без даты начала.
 function readTerms(prefix, ownDay) {
@@ -72,6 +85,7 @@ function readTerms(prefix, ownDay) {
 /* ===== Данные для экрана ===== */
 const ui = { view: 'day', cursor: today(), justDone: null };
 let data = { items: [], chains: [], info: new Map() };
+let drag = null; // карточка, которую сейчас перетаскивают
 
 // Собирает цепочки: шаги по порядку, сколько сделано и какой шаг следующий.
 function load() {
@@ -164,16 +178,16 @@ function h(tag, props, ...kids) {
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else el.setAttribute(k, v === true ? '' : v);
   }
-  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) el.append(kid);
+  for (const kid of kids.flat(Infinity)) if (kid !== null && kid !== undefined && kid !== false) el.append(kid);
   return el;
 }
-const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter(Boolean));
+const fill = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter(Boolean));
 const link = (text, onclick) => h('button', { type: 'button', class: 'link', disabled: !Store.ready, onclick }, text);
 const empty = text => h('p', { class: 'empty' }, text);
 const sticker = (kind, reward, label, pop) =>
   h('span', { class: `sticker ${kind}${pop ? ' pop' : ''}` }, h('small', null, label), h('span', { class: 'txt' }, reward));
 
-function row(item) {
+function row(item, sortKey) {
   const done = item.status === 'done', missed = item.status === 'missed';
   const step = data.info.get(item.id);
   const wait = step ? step.wait : 0;
@@ -199,8 +213,14 @@ function row(item) {
   else if (missed) follow = item.moved ? h('span', { class: 'note' }, 'Перенесено') : link('Перенести ' + carryTarget(item).label, () => carry(item));
 
   const when = deadlineText(item);
-  const classes = ['task', done && 'is-done', missed && 'is-missed', wait && 'is-waiting', state === 'late' && 'is-late'];
-  return h('li', { class: classes.filter(Boolean).join(' ') },
+  // За эту «ручку» карточку перетаскивают
+  const grip = sortKey ? h('button', {
+    type: 'button', class: 'grip', disabled: !Store.ready, title: 'Перетащить',
+    'data-key': `${sortKey}:${item.id}:grip`, 'aria-label': `Переместить: ${item.title}. Стрелки вверх и вниз`
+  }) : null;
+  const classes = ['task', sortKey && 'sortable', done && 'is-done', missed && 'is-missed', wait && 'is-waiting', state === 'late' && 'is-late'];
+  return h('li', { class: classes.filter(Boolean).join(' '), 'data-id': item.id },
+    grip,
     button('done', '✓', 'Сделано'),
     button('missed', '✕', 'Не сделано'),
     h('div', { class: 'what' },
@@ -212,8 +232,18 @@ function row(item) {
       reward, follow),
     h('button', { type: 'button', class: 'more', disabled: !Store.ready, 'aria-label': 'Изменить: ' + item.title, title: 'Изменить', onclick: () => openSheet({ item }) }, '⋯'));
 }
-const tasks = list => h('ul', { class: 'tasks' }, list.map(row));
-const section = (title, list, cls) => list.length ? [h('h2', { class: cls }, title), tasks(list)] : null;
+// sortKey: 'd' + день, 'w' + неделя, 'm' + месяц или 'steps' для шагов цепочки.
+// Без sortKey список не переставляется.
+function tasks(list, sortKey) {
+  const key = list.length > 1 ? sortKey : null;
+  const own = key && key !== 'steps';
+  const shown = own ? arrange(list, key) : list;
+  const ul = h('ul', { class: 'tasks', 'data-sort': key }, shown.map(item => row(item, key)));
+  const manual = own && list.some(i => rankOf(i, key) !== null) && list.some(i => i.startTime);
+  return [ul, manual ? link('Расставить по времени', () => Store.changeMany(
+    list.filter(i => rankOf(i, key) !== null).map(i => [i, { rank: { ...i.rank, [key]: null } }]))) : null];
+}
+const section = (title, list, cls, sortKey) => list.length ? [h('h2', { class: cls }, title), tasks(list, sortKey)] : null;
 
 /* ===== Экраны ===== */
 function progress(list, label) {
@@ -273,10 +303,12 @@ function renderDay() {
   const others = late.length + running.length + next.length;
   fill($('list'),
     section('Просрочено', late, 'alert'),
-    onDay.length ? section('Дела на день', onDay) : others ? empty('Новых дел на этот день нет.') : emptyDay(),
+    onDay.length ? section('Дела на день', onDay, null, 'd' + c) : others ? empty('Новых дел на этот день нет.') : emptyDay(),
     section('Сейчас в работе', running),
     section('Следующие шаги по цепочкам', next));
-  fill($('extra'), section('Цели этой недели', week), section('Цели этого месяца', month));
+  fill($('extra'),
+    section('Цели этой недели', week, null, 'w' + mondayOf(c)),
+    section('Цели этого месяца', month, null, 'm' + monthOf(c)));
 }
 
 function daySection(date, list) {
@@ -288,7 +320,7 @@ function daySection(date, list) {
       isToday ? h('span', { class: 'now' }, 'сегодня') : null,
       h('span', { class: 'count' }, list.length ? `${done} из ${list.length}` : 'пусто'),
       h('button', { type: 'button', class: 'link', onclick: () => go('day', date, true) }, '+ дело')),
-    list.length ? tasks(list) : null);
+    list.length ? tasks(list, 'd' + date) : null);
 }
 
 function renderWeek() {
@@ -304,7 +336,7 @@ function renderWeek() {
   const dates = [0, 1, 2, 3, 4, 5, 6].map(n => addDays(start, n));
   const byDay = dates.map(itemsOn);
   progress([...weekGoals, ...new Set(byDay.flat())], 'За неделю');
-  fill($('list'), h('h2', null, 'Цели недели'), weekGoals.length ? tasks(weekGoals) : empty('Целей на эту неделю пока нет.'));
+  fill($('list'), h('h2', null, 'Цели недели'), weekGoals.length ? tasks(weekGoals, 'w' + start) : empty('Целей на эту неделю пока нет.'));
   fill($('extra'), h('h2', null, 'По дням'), dates.map((date, n) => daySection(date, byDay[n])));
 }
 
@@ -318,7 +350,7 @@ function renderMonth() {
   const monthGoals = goals('month', ym);
   const others = data.items.filter(i => i.type === 'week' ? monthOf(i.date) === ym : isTask(i) && monthOf(startDay(i)) === ym);
   progress([...monthGoals, ...others], 'За месяц');
-  fill($('list'), h('h2', null, 'Цели месяца'), monthGoals.length ? tasks(monthGoals) : empty('Целей на этот месяц пока нет.'));
+  fill($('list'), h('h2', null, 'Цели месяца'), monthGoals.length ? tasks(monthGoals, 'm' + ym) : empty('Целей на этот месяц пока нет.'));
 
   const cells = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(w => h('span', { class: 'wd' }, w));
   const lead = (parse(ym).getDay() + 6) % 7;
@@ -357,7 +389,7 @@ function chainCard({ chain, steps, done, complete }) {
       h('button', { type: 'button', class: 'more', disabled: !Store.ready, 'aria-label': 'Изменить цепочку: ' + chain.title, title: 'Изменить цепочку', onclick: () => openSheet({ item: chain }) }, '⋯')),
     h('div', { class: 'bar' }, h('i', { class: 'd', style: `width:${steps.length ? done / steps.length * 100 : 0}%` })),
     chain.reward ? sticker(kind, chain.reward, complete ? (chain.claimed ? 'Получено' : 'Ура!') : 'За всю цепочку') : null,
-    steps.length ? tasks(steps) : null,
+    steps.length ? tasks(steps, 'steps') : null,
     link('+ Добавить шаг', () => openSheet({ chain })));
 }
 
@@ -428,6 +460,11 @@ const SCREENS = { day: renderDay, week: renderWeek, month: renderMonth, chains: 
 const TITLES = { chains: 'Цепочки задач', rewards: 'Мои награды' };
 
 function render() {
+  // пока карточку тащат, список не перерисовываем
+  if (drag) {
+    if (drag.active) return;
+    drag = null;
+  }
   load();
   const view = ui.view;
   const focused = document.activeElement && document.activeElement.dataset.key;
@@ -564,8 +601,100 @@ function moveStep(direction) {
   const from = step.pos - 1, to = from + direction;
   if (to < 0 || to >= steps.length) return;
   [steps[from], steps[to]] = [steps[to], steps[from]];
-  steps.forEach((s, n) => { if (s.order !== n) Store.change(s, { order: n }); });
+  Store.changeMany(steps.map((s, n) => [s, { order: n }]).filter(([s, f]) => s.order !== f.order));
 }
+
+/* ===== Перетаскивание карточек ===== */
+const ids = list => [...list.children].map(li => li.dataset.id);
+
+// Запоминает порядок, в котором карточки стоят в списке сейчас.
+function saveOrder(list) {
+  load();
+  const key = list.dataset.sort;
+  const byId = new Map(data.items.map(i => [i.id, i]));
+  const changes = [];
+  ids(list).forEach((id, n) => {
+    const item = byId.get(id);
+    if (!item) return;
+    if (key === 'steps') { if (item.order !== n) changes.push([item, { order: n }]); }
+    else if (rankOf(item, key) !== n) changes.push([item, { rank: { ...item.rank, [key]: n } }]);
+  });
+  Store.changeMany(changes);
+}
+
+// Соседей переставляем вокруг карточки: сама она не покидает страницу и не «выпадает» из-под пальца.
+function place() {
+  const { row: card, list, y, grab } = drag;
+  const middle = el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+  const top = y - grab, bottom = top + card.offsetHeight;
+  while (card.previousElementSibling && top < middle(card.previousElementSibling)) list.insertBefore(card.previousElementSibling, card.nextSibling);
+  while (card.nextElementSibling && bottom > middle(card.nextElementSibling)) list.insertBefore(card.nextElementSibling, card);
+  card.style.transform = '';
+  card.style.transform = `translateY(${top - card.getBoundingClientRect().top}px)`;
+}
+
+// У края экрана страница прокручивается сама.
+function autoScroll() {
+  if (!drag || !drag.active) return;
+  const edge = 60;
+  const over = drag.y < edge ? drag.y - edge : drag.y > innerHeight - edge ? drag.y - (innerHeight - edge) : 0;
+  if (over) { scrollBy(0, over / 5); place(); }
+  requestAnimationFrame(autoScroll);
+}
+
+function dropCard(save) {
+  const { row: card, list, active, before } = drag;
+  drag = null;
+  if (!active) return;
+  card.classList.remove('dragging');
+  card.style.transform = '';
+  document.body.classList.remove('is-sorting');
+  if (save && ids(list).join() !== before) saveOrder(list);
+  render();
+}
+
+const main = document.querySelector('main');
+main.addEventListener('pointerdown', e => {
+  if (drag || !Store.ready || e.button !== 0) return;
+  const card = e.target.closest('.task.sortable');
+  if (!card) return;
+  // пальцем тянем только за ручку, чтобы страница прокручивалась; мышью можно за всю карточку
+  if (!e.target.closest('.grip') && (e.pointerType !== 'mouse' || e.target.closest('button'))) return;
+  e.preventDefault();
+  drag = { row: card, list: card.parentElement, pointer: e.pointerId, start: e.clientY, y: e.clientY, grab: e.clientY - card.getBoundingClientRect().top, active: false };
+});
+addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.pointer) return;
+  if (e.pointerType === 'mouse' && !e.buttons) return dropCard(true); // кнопку отпустили вне окна
+  drag.y = e.clientY;
+  if (!drag.active) {
+    if (Math.abs(e.clientY - drag.start) < 5) return;
+    drag.active = true;
+    drag.before = ids(drag.list).join();
+    drag.row.classList.add('dragging');
+    document.body.classList.add('is-sorting');
+    requestAnimationFrame(autoScroll);
+  }
+  place();
+});
+addEventListener('pointerup', e => { if (drag && e.pointerId === drag.pointer) dropCard(true); });
+addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.pointer) dropCard(false); });
+addEventListener('blur', () => { if (drag) dropCard(false); }); // переключились в другое окно
+
+// С клавиатуры: выбрать ручку и нажимать стрелки
+main.addEventListener('keydown', e => {
+  const grip = e.target.closest('.grip');
+  if (!grip || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault();
+  const card = grip.closest('li'), list = card.parentElement;
+  const other = e.key === 'ArrowUp' ? card.previousElementSibling : card.nextElementSibling;
+  if (!other) return;
+  const key = grip.dataset.key;
+  list.insertBefore(other, e.key === 'ArrowUp' ? card.nextSibling : card);
+  saveOrder(list);
+  const again = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
+  if (again) again.focus();
+});
 
 /* ===== Форма добавления ===== */
 const FIELDS = ['title', 'steps', 'reward', 'start-date', 'start-time', 'end-date', 'end-time'];
@@ -632,7 +761,11 @@ $('edit-delete').addEventListener('click', () => {
   toast(item.type === 'chain' ? 'Цепочка удалена' : 'Удалено', 'Вернуть', () => Store.change(item, { deleted: false }));
 });
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (drag) dropCard(false);
+  else closeSheet();
+});
 
 /* ===== Время идёт: новый день и сроки ===== */
 let lastToday = today();

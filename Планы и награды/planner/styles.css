@@ -130,6 +130,16 @@ h2.alert { color: var(--miss); }
 .flag.late { color: var(--on-mark); background: var(--miss); border-color: var(--miss); }
 .example { border-style: dashed; }
 
+/* ---------- Перетаскивание ---------- */
+.task.sortable { position: relative; grid-template-columns: 26px 36px 36px minmax(0, 1fr) 28px; gap: 6px; padding-left: 4px; }
+@media (min-width: 560px) { .task.sortable { gap: 8px; } }
+@media (hover: hover) { .task.sortable { cursor: grab; } }
+.grip { display: grid; place-items: center; height: 36px; padding: 0; color: var(--muted); background: none; border: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.grip::before { content: ""; width: 10px; height: 18px; background-image: radial-gradient(circle, currentColor 1.5px, transparent 2px); background-size: 5px 6px; }
+.task.dragging { z-index: 3; border-color: var(--accent); box-shadow: 0 10px 24px rgba(0, 0, 0, .3); }
+.is-sorting, .is-sorting * { cursor: grabbing !important; user-select: none; }
+.tasks + .link { justify-self: start; margin-top: 8px; }
+
 /* ---------- Награды-наклейки ---------- */
 .sticker { padding: 0 10px 1px; font: 700 20px/1.35 "Caveat", cursive; border-radius: 6px; transform: rotate(-1.2deg); }
 .sticker small { margin-right: 6px; font: 500 11px "Golos Text", system-ui, sans-serif; }

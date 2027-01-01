@@ -6,7 +6,9 @@
 
    Одна запись:
    { title, reward, type, date, status, claimed, moved, deleted, created,
-     startDate, startTime, endDate, endTime, chain, order }
+     startDate, startTime, endDate, endTime, chain, order, rank }
+
+   rank:   место в списке после ручной перестановки, например { 'd2027-01-01': 0 }
 
    type:   'day' дело на день, 'week' цель недели, 'month' цель месяца,
            'chain' цепочка, 'step' шаг цепочки
@@ -47,17 +49,23 @@ const Store = (() => {
     return Object.values(map).filter(i => !i.deleted && i.title && i.date);
   }
 
-  function write(id, doc, fields) {
-    if (!ready) return;
+  function put(id, doc, fields) {
+    if (mode === 'local') merge(local, { [id]: fields });
+    else queued.set(doc, merge({ ...queued.get(doc) }, { [id]: fields }));
+  }
+
+  function commit() {
     if (mode === 'local') {
-      merge(local, { [id]: fields });
       try { localStorage.setItem(LOCAL_KEY, JSON.stringify(local)); error = ''; }
       catch { error = 'Браузер не даёт сохранить записи.'; }
-    } else {
-      queued.set(doc, merge({ ...queued.get(doc) }, { [id]: fields }));
-      flush(doc);
-    }
+    } else [...queued.keys()].forEach(flush);
     on.change();
+  }
+
+  function write(id, doc, fields) {
+    if (!ready) return;
+    put(id, doc, fields);
+    commit();
   }
 
   function add(fields) {
@@ -68,6 +76,13 @@ const Store = (() => {
 
   function change(item, fields) {
     write(item.id, item.doc || docOf(item.date), fields);
+  }
+
+  // Сразу несколько записей, например после перестановки: [[запись, поля], ...]
+  function changeMany(changes) {
+    if (!ready || !changes.length) return;
+    changes.forEach(([item, fields]) => put(item.id, item.doc || docOf(item.date), fields));
+    commit();
   }
 
   /* В каждый документ пишем по очереди; новые изменения ждут в queued. */
@@ -153,7 +168,7 @@ const Store = (() => {
   }
 
   return {
-    init, items, add, change, retry,
+    init, items, add, change, changeMany, retry,
     get ready() { return ready; },
     get mode() { return mode; },
     get error() { return error; },
